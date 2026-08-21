@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -9,10 +9,10 @@ const axiosInstance = axios.create({
   },
 });
 
-// Request Interceptor: Attach JWT Token
+// Request Interceptor: Attach JWT Token from sessionStorage or localStorage
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('edusphere_token');
+    const token = sessionStorage.getItem('edusphere_token') || localStorage.getItem('edusphere_token');
     if (token) {
       config.headers.Authorization = 'Bearer ' + token;
     }
@@ -28,9 +28,16 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      // Optional auto logout logic if token is invalid or expired
-      if (localStorage.getItem('edusphere_token')) {
-        console.warn('[Auth API] Session expired or unauthorized request.');
+      const hasToken = sessionStorage.getItem('edusphere_token') || localStorage.getItem('edusphere_token');
+      if (hasToken) {
+        console.warn('[Auth API] Session expired or unauthorized request. Clearing session.');
+        try {
+          sessionStorage.removeItem('edusphere_token');
+          sessionStorage.removeItem('edusphere_user');
+          localStorage.removeItem('edusphere_token');
+          localStorage.removeItem('edusphere_user');
+        } catch (e) {}
+        window.dispatchEvent(new Event('auth:logout'));
       }
     }
     return Promise.reject(error);

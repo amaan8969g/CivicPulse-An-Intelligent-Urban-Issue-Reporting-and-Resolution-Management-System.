@@ -13,7 +13,13 @@ import ProtectedRoute from '../components/common/ProtectedRoute';
 import CourseCatalog from '../pages/public/CourseCatalog';
 import CourseDetails from '../pages/public/CourseDetails';
 import StudentCourseLearn from '../pages/student/StudentCourseLearn';
-import VerifyCertificate from '../pages/public/VerifyCertificate';
+import ForgotPassword from '../pages/public/ForgotPassword';
+import ResetPassword from '../pages/public/ResetPassword';
+import ArticleCatalog from '../pages/public/ArticleCatalog';
+import ArticleDetails from '../pages/public/ArticleDetails';
+import AptitudeHub from '../pages/student/AptitudeHub';
+import StudentClasses from '../pages/student/StudentClasses';
+import InstructorClasses from '../pages/instructor/InstructorClasses';
 
 const AppRouter = () => {
   return (
@@ -22,10 +28,13 @@ const AppRouter = () => {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/courses" element={<CourseCatalog />} />
       <Route path="/courses/:slug" element={<CourseDetails />} />
-      <Route path="/verify-certificate" element={<VerifyCertificate />} />
-      <Route path="/verify-certificate/:code" element={<VerifyCertificate />} />
+      <Route path="/articles" element={<ArticleCatalog />} />
+      <Route path="/articles/:slug" element={<ArticleDetails />} />
 
       {/* Protected Student Routes */}
       <Route
@@ -33,6 +42,22 @@ const AppRouter = () => {
         element={
           <ProtectedRoute allowedRoles={['student', 'admin', 'instructor']}>
             <StudentDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/aptitude"
+        element={
+          <ProtectedRoute allowedRoles={['student', 'admin', 'instructor']}>
+            <AptitudeHub />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/classes"
+        element={
+          <ProtectedRoute allowedRoles={['student', 'admin', 'instructor']}>
+            <StudentClasses />
           </ProtectedRoute>
         }
       />
@@ -46,6 +71,14 @@ const AppRouter = () => {
         element={
           <ProtectedRoute allowedRoles={['instructor', 'admin']}>
             <InstructorDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/instructor/classes"
+        element={
+          <ProtectedRoute allowedRoles={['instructor', 'admin']}>
+            <InstructorClasses />
           </ProtectedRoute>
         }
       />

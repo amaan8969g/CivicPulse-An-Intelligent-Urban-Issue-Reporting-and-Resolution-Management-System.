@@ -2,6 +2,9 @@ const Course = require('../models/Course');
 const Module = require('../models/Module');
 const Lesson = require('../models/Lesson');
 const Category = require('../models/Category');
+const Enrollment = require('../models/Enrollment');
+const Assignment = require('../models/Assignment');
+const Submission = require('../models/Submission');
 const catchAsync = require('../utils/catchAsync');
 const AppError = require('../utils/appError');
 
@@ -205,3 +208,73 @@ exports.deleteCourse = catchAsync(async (req, res, next) => {
     data: null,
   });
 });
+
+// Get Instructor Dashboard Stats & Overview
+exports.getInstructorStats = catchAsync(async (req, res, next) => {
+  const instructorId = req.user.id;
+
+  // 1. Get instructor's courses
+  const courses = await Course.find({ instructor: instructorId })
+    .populate('category', 'name icon')
+    .sort('-createdAt');
+
+  const courseIds = courses.map((c) => c._id);
+
+  // 2. Count total students enrolled across instructor's courses
+  const totalStudents = await Enrollment.countDocuments({ course: { $in: courseIds } });
+
+  // 3. Count total modules and lessons
+  const modules = await Module.find({ course: { $in: courseIds } });
+  const moduleIds = modules.map((m) => m._id);
+  const totalLessons = await Lesson.countDocuments({ module: { $in: moduleIds } });
+
+  // 4. Count pending submissions for instructor's courses
+  const lessonIds = await Lesson.find({ module: { $in: moduleIds } }).distinct('_id');
+  const assignments = await Assignment.find({ lesson: { $in: lessonIds } });
+  const assignmentIds = assignments.map((a) => a._id);
+  
+  const pendingSubmissions = await Submission.find({
+    assignment: { $in: assignmentIds },
+    status: 'submitted',
+  })
+    .populate('student', 'name email avatar')
+    .populate({
+      path: 'assignment',
+      select: 'title totalPoints lesson',
+    })
+    .sort('-createdAt');
+
+  // 5. Build enriched courses array with enrollment counts and lesson counts
+  const enrichedCourses = await Promise.all(
+    courses.map(async (course) => {
+      const studentCount = await Enrollment.countDocuments({ course: course._id });
+      const courseModules = await Module.find({ course: course._id });
+      const courseModuleIds = courseModules.map((m) => m._id);
+      const lessonCount = await Lesson.countDocuments({ module: { $in: courseModuleIds } });
+      return {
+        ...course.toObject(),
+        studentCount,
+        moduleCount: courseModules.length,
+        lessonCount,
+      };
+    })
+  );
+
+  res.status(200).json({
+    status: 'success',
+    data: {
+      stats: {
+        totalCourses: courses.length,
+        publishedCoursesCount: courses.filter((c) => c.isPublished).length,
+        draftCoursesCount: courses.filter((c) => !c.isPublished).length,
+        totalStudents,
+        totalModules: modules.length,
+        totalLessons,
+        pendingSubmissionsCount: pendingSubmissions.length,
+      },
+      courses: enrichedCourses,
+      pendingSubmissions,
+    },
+  });
+});
+

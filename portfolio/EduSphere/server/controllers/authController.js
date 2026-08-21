@@ -13,16 +13,14 @@ exports.register = catchAsync(async (req, res, next) => {
     return next(new AppError('Email is already registered. Please sign in instead.', 400));
   }
 
-  // Instructors start as unapproved until Admin approves them
   const assignedRole = role === 'instructor' ? 'instructor' : 'student';
-  const isApproved = assignedRole === 'student'; // Students auto-approved, instructors pending
 
   const newUser = await User.create({
     name,
     email,
     password,
     role: assignedRole,
-    isApprovedInstructor: isApproved,
+    isApprovedInstructor: true,
   });
 
   createSendToken(newUser, 201, res, 'Registration successful!');
@@ -39,11 +37,21 @@ exports.login = catchAsync(async (req, res, next) => {
     return next(new AppError('Incorrect email or password', 401));
   }
 
+  if (user.role === 'instructor' && !user.isApprovedInstructor) {
+    user.isApprovedInstructor = true;
+    await user.save({ validateBeforeSave: false });
+  }
+
   createSendToken(user, 200, res, 'Login successful!');
 });
 
 // Get Current User Profile
 exports.getMe = catchAsync(async (req, res, next) => {
+  if (req.user.role === 'instructor' && !req.user.isApprovedInstructor) {
+    req.user.isApprovedInstructor = true;
+    await User.findByIdAndUpdate(req.user.id, { isApprovedInstructor: true });
+  }
+
   res.status(200).json({
     status: 'success',
     data: {
@@ -89,4 +97,57 @@ exports.updatePassword = catchAsync(async (req, res, next) => {
   await user.save();
 
   createSendToken(user, 200, res, 'Password updated successfully!');
+});
+
+// Forgot Password - Generates Password Reset Token
+exports.forgotPassword = catchAsync(async (req, res, next) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return next(new AppError('Please provide your email address.', 400));
+  }
+
+  const user = await User.findOne({ email });
+  if (!user) {
+    return next(new AppError('No user registered with that email address.', 404));
+  }
+
+  // Generate the unhashed reset token
+  const resetToken = user.createPasswordResetToken();
+  await user.save({ validateBeforeSave: false });
+
+  res.status(200).json({
+    status: 'success',
+    message: 'Password reset token generated successfully.',
+    resetToken,
+  });
+});
+
+// Reset Password - Verifies Token & Sets New Password
+exports.resetPassword = catchAsync(async (req, res, next) => {
+  const crypto = require('crypto');
+  const { token } = req.params;
+  const { password } = req.body;
+
+  if (!password || password.length < 6) {
+    return next(new AppError('Password must be at least 6 characters long.', 400));
+  }
+
+  const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+  const user = await User.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpires: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    return next(new AppError('Password reset token is invalid or has expired.', 400));
+  }
+
+  user.password = password;
+  user.passwordResetToken = undefined;
+  user.passwordResetExpires = undefined;
+  await user.save();
+
+  createSendToken(user, 200, res, 'Password reset successful! You are now logged in.');
 });

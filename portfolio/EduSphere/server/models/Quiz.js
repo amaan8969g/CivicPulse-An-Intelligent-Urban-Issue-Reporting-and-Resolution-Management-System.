@@ -5,11 +5,29 @@ const quizSchema = new mongoose.Schema(
     lesson: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Lesson',
-      required: true,
+      required: false,
+    },
+    creator: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: false,
     },
     title: {
       type: String,
       required: true,
+    },
+    learningObjective: {
+      type: String,
+      default: 'Assessment of core concepts',
+    },
+    isAptitude: {
+      type: Boolean,
+      default: false,
+    },
+    aptitudeCategory: {
+      type: String,
+      enum: ['verbal-ability', 'logical-reasoning', 'arithmetic', 'quantitative-aptitude', 'none'],
+      default: 'none',
     },
     questions: [
       {
@@ -33,3 +51,4 @@ const quizSchema = new mongoose.Schema(
 
 const Quiz = mongoose.model('Quiz', quizSchema);
 module.exports = Quiz;
+

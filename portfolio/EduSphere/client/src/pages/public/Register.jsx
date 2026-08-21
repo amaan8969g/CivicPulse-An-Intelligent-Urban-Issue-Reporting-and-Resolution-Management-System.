@@ -18,13 +18,21 @@ import {
 } from 'lucide-react';
 
 const Register = () => {
-  const { login } = useAuth();
+  const { user, isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [role, setRole] = useState(searchParams.get('role') === 'instructor' ? 'instructor' : 'student');
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.role === 'admin') navigate('/admin/dashboard', { replace: true });
+      else if (user.role === 'instructor') navigate('/instructor/dashboard', { replace: true });
+      else navigate('/student/dashboard', { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const {
     register,

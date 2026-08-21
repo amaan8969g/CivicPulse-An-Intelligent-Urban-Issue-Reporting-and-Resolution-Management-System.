@@ -57,6 +57,18 @@ const courseSchema = new mongoose.Schema(
       default: 'draft',
     },
     tags: [{ type: String, trim: true }],
+    // Primary YouTube video id for the course (embed/thumbnail)
+    youtubeVideoId: { type: String, default: '' },
+    // Total course duration in minutes
+    duration: { type: Number, default: 0 },
+    // Optional denormalized lessons list for lightweight frontend queries
+    lessons: [
+      {
+        title: String,
+        videoId: String,
+        duration: Number,
+      },
+    ],
   },
   {
     timestamps: true,

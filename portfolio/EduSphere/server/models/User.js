@@ -36,7 +36,7 @@ const userSchema = new mongoose.Schema(
     },
     isApprovedInstructor: {
       type: Boolean,
-      default: false,
+      default: true,
     },
     avatar: {
       type: String,
@@ -48,6 +48,8 @@ const userSchema = new mongoose.Schema(
       default: '',
     },
     passwordChangedAt: Date,
+    passwordResetToken: String,
+    passwordResetExpires: Date,
   },
   {
     timestamps: true,
@@ -84,6 +86,21 @@ userSchema.methods.changedPasswordAfter = function (JWTTimestamp) {
     return JWTTimestamp < changedTimestamp;
   }
   return false;
+};
+
+// Instance method to generate password reset token
+userSchema.methods.createPasswordResetToken = function () {
+  const crypto = require('crypto');
+  const resetToken = crypto.randomBytes(32).toString('hex');
+
+  this.passwordResetToken = crypto
+    .createHash('sha256')
+    .update(resetToken)
+    .digest('hex');
+
+  this.passwordResetExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+  return resetToken;
 };
 
 const User = mongoose.model('User', userSchema);

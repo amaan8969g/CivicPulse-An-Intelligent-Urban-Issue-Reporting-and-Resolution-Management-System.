@@ -18,9 +18,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
     );
   }
 
-  // Consider presence of a token as authenticated for E2E/dev flows where user may be hydrated lazily.
-  // In production this still requires a valid token + user; this relaxes redirect behavior when a token exists.
-  if (!isAuthenticated && !token) {
+  if (!isAuthenticated || !user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

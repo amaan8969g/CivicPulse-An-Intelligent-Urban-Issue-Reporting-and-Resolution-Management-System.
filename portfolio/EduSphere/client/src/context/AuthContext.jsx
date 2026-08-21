@@ -3,12 +3,30 @@ import axiosInstance from '../api/axiosInstance';
 
 const AuthContext = createContext();
 
+export const getAuthToken = () => {
+  return sessionStorage.getItem('edusphere_token') || localStorage.getItem('edusphere_token') || null;
+};
+
+export const clearAuthStorage = () => {
+  try {
+    sessionStorage.removeItem('edusphere_token');
+    sessionStorage.removeItem('edusphere_user');
+    localStorage.removeItem('edusphere_token');
+    localStorage.removeItem('edusphere_user');
+  } catch (e) {}
+};
+
 export const AuthProvider = ({ children }) => {
-  // Initialize token and user from localStorage if available (helps E2E and page reloads)
-  const initialToken = localStorage.getItem('edusphere_token') || null;
+  // Clear any persistent localStorage on app init so project launch does NOT auto-login from old sessions
+  try {
+    localStorage.removeItem('edusphere_token');
+    localStorage.removeItem('edusphere_user');
+  } catch (e) {}
+
+  const initialToken = sessionStorage.getItem('edusphere_token') || null;
   let initialUser = null;
   try {
-    const raw = localStorage.getItem('edusphere_user');
+    const raw = sessionStorage.getItem('edusphere_user');
     if (raw) initialUser = JSON.parse(raw);
   } catch (e) {
     initialUser = null;
@@ -18,49 +36,71 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(initialToken);
   const [loading, setLoading] = useState(true);
 
+  const logout = () => {
+    clearAuthStorage();
+    setToken(null);
+    setUser(null);
+  };
+
   useEffect(() => {
     const fetchCurrentUser = async () => {
-      // If user is already hydrated from localStorage, skip fetching /auth/me
-      if (user) {
+      if (!token) {
+        setUser(null);
         setLoading(false);
         return;
       }
 
-      if (token) {
-        try {
-          const response = await axiosInstance.get('/auth/me');
-          if (response.data && response.data.data) {
-            setUser(response.data.data.user);
-            // persist for reloads
-            try { localStorage.setItem('edusphere_user', JSON.stringify(response.data.data.user)); } catch (e) {}
-          }
-        } catch (error) {
-          console.error('Failed to fetch user:', error);
+      try {
+        const response = await axiosInstance.get('/auth/me');
+        if (response.data && response.data.data && response.data.data.user) {
+          setUser(response.data.data.user);
+          try {
+            sessionStorage.setItem('edusphere_user', JSON.stringify(response.data.data.user));
+          } catch (e) {}
+        } else {
           logout();
         }
+      } catch (error) {
+        console.error('Failed to verify user session:', error);
+        logout();
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     fetchCurrentUser();
   }, [token]);
 
+  useEffect(() => {
+    const handleAuthLogout = () => {
+      logout();
+    };
+    window.addEventListener('auth:logout', handleAuthLogout);
+    return () => window.removeEventListener('auth:logout', handleAuthLogout);
+  }, []);
+
   const login = (userData, authToken) => {
-    localStorage.setItem('edusphere_token', authToken);
-    try { localStorage.setItem('edusphere_user', JSON.stringify(userData)); } catch (e) {}
+    try {
+      sessionStorage.setItem('edusphere_token', authToken);
+      sessionStorage.setItem('edusphere_user', JSON.stringify(userData));
+      localStorage.removeItem('edusphere_token');
+      localStorage.removeItem('edusphere_user');
+    } catch (e) {}
+
     setToken(authToken);
     setUser(userData);
   };
 
-  const logout = () => {
-    localStorage.removeItem('edusphere_token');
-    localStorage.removeItem('edusphere_user');
-    setToken(null);
-    setUser(null);
-  };
-
   const updateUser = (updatedUserData) => {
-    setUser((prev) => ({ ...prev, ...updatedUserData }));
+    setUser((prev) => {
+      const nextUser = prev ? { ...prev, ...updatedUserData } : null;
+      if (nextUser) {
+        try {
+          sessionStorage.setItem('edusphere_user', JSON.stringify(nextUser));
+        } catch (e) {}
+      }
+      return nextUser;
+    });
   };
 
   return (

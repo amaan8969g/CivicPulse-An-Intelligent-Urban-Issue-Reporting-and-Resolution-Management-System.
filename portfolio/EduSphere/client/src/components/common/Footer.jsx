@@ -1,8 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, Shield, Sparkles, Award, Github, Twitter, Linkedin } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { GraduationCap, Shield, Sparkles, Award } from 'lucide-react';
 
 const Footer = () => {
+  const { user, isAuthenticated } = useAuth();
+
+  const getDashboardRoute = () => {
+    if (!user) return '/login';
+    if (user.role === 'admin') return '/admin/dashboard';
+    if (user.role === 'instructor') return '/instructor/dashboard';
+    return '/student/dashboard';
+  };
+
   return (
     <footer className="bg-slate-950 border-t border-slate-900 mt-auto text-slate-400">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
@@ -17,7 +27,7 @@ const Footer = () => {
               <span className="text-xl font-bold text-white tracking-tight">EduSphere</span>
             </div>
             <p className="text-sm text-slate-400 leading-relaxed">
-              An enterprise-grade LMS built for next-generation digital learning, powered by AI study assistants and verifiable QR certificates.
+              An enterprise-grade LMS built for next-generation digital learning, powered by AI study assistants and automated course completion certificates.
             </p>
           </div>
 
@@ -26,19 +36,47 @@ const Footer = () => {
             <h4 className="text-sm font-semibold text-slate-200 uppercase tracking-wider mb-4">Platform</h4>
             <ul className="space-y-2.5 text-sm">
               <li><Link to="/courses" className="hover:text-brand-400 transition-colors">Course Catalog</Link></li>
-              <li><Link to="/verify-certificate" className="hover:text-brand-400 transition-colors">Verify Certificate</Link></li>
-              <li><Link to="/register" className="hover:text-brand-400 transition-colors">Student Registration</Link></li>
-              <li><Link to="/register?role=instructor" className="hover:text-brand-400 transition-colors">Teach on EduSphere</Link></li>
+              <li><Link to="/articles" className="hover:text-brand-400 transition-colors">Articles & Guides</Link></li>
+              {!isAuthenticated ? (
+                <>
+                  <li><Link to="/register" className="hover:text-brand-400 transition-colors">Student Registration</Link></li>
+                  <li><Link to="/register?role=instructor" className="hover:text-brand-400 transition-colors">Teach on EduSphere</Link></li>
+                </>
+              ) : (
+                <li><Link to={getDashboardRoute()} className="hover:text-brand-400 transition-colors font-medium text-brand-400">My Dashboard</Link></li>
+              )}
             </ul>
           </div>
 
-          {/* Roles */}
+          {/* Portals Section - Role Sensitive */}
           <div>
             <h4 className="text-sm font-semibold text-slate-200 uppercase tracking-wider mb-4">Portals</h4>
             <ul className="space-y-2.5 text-sm">
-              <li><Link to="/student/dashboard" className="hover:text-brand-400 transition-colors">Student Dashboard</Link></li>
-              <li><Link to="/instructor/dashboard" className="hover:text-brand-400 transition-colors">Instructor Portal</Link></li>
-              <li><Link to="/admin/dashboard" className="hover:text-brand-400 transition-colors">Admin Control Center</Link></li>
+              {!isAuthenticated ? (
+                <>
+                  <li><Link to="/login" className="hover:text-brand-400 transition-colors">Student Portal</Link></li>
+                  <li><Link to="/login" className="hover:text-brand-400 transition-colors">Instructor Portal</Link></li>
+                  <li><Link to="/login" className="hover:text-brand-400 transition-colors">Admin Portal</Link></li>
+                </>
+              ) : user?.role === 'instructor' ? (
+                <>
+                  <li><Link to="/instructor/dashboard" className="hover:text-brand-400 transition-colors text-purple-400 font-medium">Instructor Dashboard</Link></li>
+                  <li><Link to="/instructor/classes" className="hover:text-brand-400 transition-colors">Virtual Classrooms</Link></li>
+                  <li><Link to="/courses" className="hover:text-brand-400 transition-colors">Manage Courses</Link></li>
+                </>
+              ) : user?.role === 'admin' ? (
+                <>
+                  <li><Link to="/admin/dashboard" className="hover:text-brand-400 transition-colors text-brand-400 font-medium">Admin Control Center</Link></li>
+                  <li><Link to="/admin/users" className="hover:text-brand-400 transition-colors">User Management</Link></li>
+                  <li><Link to="/admin/instructors" className="hover:text-brand-400 transition-colors">Instructor Approvals</Link></li>
+                </>
+              ) : (
+                <>
+                  <li><Link to="/student/dashboard" className="hover:text-brand-400 transition-colors text-emerald-400 font-medium">Student Dashboard</Link></li>
+                  <li><Link to="/student/classes" className="hover:text-brand-400 transition-colors">Virtual Classes</Link></li>
+                  <li><Link to="/student/aptitude" className="hover:text-brand-400 transition-colors">Aptitude Hub</Link></li>
+                </>
+              )}
             </ul>
           </div>
 
@@ -52,7 +90,7 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-2 text-slate-300">
                 <Award className="w-4 h-4 text-amber-400" />
-                QR Code Verifiable Certificates
+                Course Completion Certificates
               </li>
               <li className="flex items-center gap-2 text-slate-300">
                 <Shield className="w-4 h-4 text-indigo-400" />

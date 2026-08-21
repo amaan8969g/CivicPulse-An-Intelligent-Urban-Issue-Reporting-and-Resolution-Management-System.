@@ -5,7 +5,14 @@ export const fetchCourseCertificate = async (courseId) => {
   return response.data;
 };
 
-export const verifyCertificateCode = async (code) => {
-  const response = await axiosInstance.get(`/certificates/verify/${code}`);
+export const fetchMyCertificates = async () => {
+  const response = await axiosInstance.get('/certificates/my-certificates');
   return response.data;
 };
+
+export const fetchCertificateQR = async (courseId) => {
+  const response = await axiosInstance.get(`/certificates/course/${courseId}/qr`);
+  return response.data;
+};
+
+

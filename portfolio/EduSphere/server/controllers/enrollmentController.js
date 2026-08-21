@@ -61,36 +61,65 @@ exports.getMyEnrollments = catchAsync(async (req, res, next) => {
 exports.completeLesson = catchAsync(async (req, res, next) => {
   const { courseId, lessonId } = req.params;
 
-  let enrollment = await Enrollment.findOne({ student: req.user.id, course: courseId });
-  if (!enrollment) {
-    return next(new AppError('You are not enrolled in this course', 403));
+  // Resolve course by ID or slug
+  const isObjectId = courseId.match(/^[0-9a-fA-F]{24}$/);
+  const course = await Course.findOne(isObjectId ? { _id: courseId } : { slug: courseId });
+  if (!course) {
+    return next(new AppError('Course not found', 404));
   }
 
-  // Get total lessons count in course
-  const modules = await Module.find({ course: courseId });
-  const moduleIds = modules.map((m) => m._id);
-  const totalLessons = await Lesson.countDocuments({ module: { $in: moduleIds } });
+  const realCourseId = course._id;
 
-  const lessonObjectId = lessonId;
-  const isCompleted = enrollment.completedLessons.includes(lessonObjectId);
+  // Find or auto-create enrollment
+  let enrollment = await Enrollment.findOne({ student: req.user.id, course: realCourseId });
+  if (!enrollment) {
+    enrollment = await Enrollment.create({
+      student: req.user.id,
+      course: realCourseId,
+      completedLessons: [],
+      progressPercentage: 0,
+    });
+  }
+
+  // Calculate total lessons in course
+  const modules = await Module.find({ course: realCourseId });
+  const moduleIds = modules.map((m) => m._id);
+  let totalLessons = await Lesson.countDocuments({ module: { $in: moduleIds } });
+
+  if (totalLessons === 0) {
+    if (course.lessons && course.lessons.length > 0) {
+      totalLessons = course.lessons.length;
+    } else if (course.modules && course.modules.length > 0) {
+      totalLessons = course.modules.reduce((acc, m) => acc + (m.lessons ? m.lessons.length : 0), 0);
+    }
+  }
+
+  if (totalLessons === 0) totalLessons = 1;
+
+  // Check if lesson is currently completed using string comparison
+  const isCompleted = enrollment.completedLessons.some(
+    (id) => String(id) === String(lessonId)
+  );
 
   if (isCompleted) {
     // Unmark
     enrollment.completedLessons = enrollment.completedLessons.filter(
-      (id) => id.toString() !== lessonId
+      (id) => String(id) !== String(lessonId)
     );
   } else {
     // Mark completed
-    enrollment.completedLessons.push(lessonObjectId);
+    enrollment.completedLessons.push(lessonId);
   }
 
   const completedCount = enrollment.completedLessons.length;
-  const percentage = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 100;
+  const percentage = Math.round((completedCount / totalLessons) * 100);
 
   enrollment.progressPercentage = Math.min(percentage, 100);
-  if (enrollment.progressPercentage >= 100 && !enrollment.isCompleted) {
+  if (enrollment.progressPercentage >= 100) {
     enrollment.isCompleted = true;
-    enrollment.completedAt = new Date();
+    if (!enrollment.completedAt) enrollment.completedAt = new Date();
+  } else {
+    enrollment.isCompleted = false;
   }
 
   await enrollment.save();

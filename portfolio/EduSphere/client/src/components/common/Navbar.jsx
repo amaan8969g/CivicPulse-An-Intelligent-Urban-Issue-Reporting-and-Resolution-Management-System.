@@ -11,7 +11,10 @@ import {
   ShieldCheck, 
   LayoutDashboard,
   Sparkles,
-  Award
+  Award,
+  FileText,
+  Brain,
+  Users
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -31,6 +34,11 @@ const Navbar = () => {
     if (user.role === 'admin') return '/admin/dashboard';
     if (user.role === 'instructor') return '/instructor/dashboard';
     return '/student/dashboard';
+  };
+
+  const getClassRoute = () => {
+    if (user?.role === 'instructor' || user?.role === 'admin') return '/instructor/classes';
+    return '/student/classes';
   };
 
   return (
@@ -54,18 +62,30 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
             <Link to="/" className="hover:text-brand-400 transition-colors py-1">
               Home
             </Link>
             <Link to="/courses" className="hover:text-brand-400 transition-colors py-1 flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 text-brand-400" />
-              Explore Courses
+              Courses
             </Link>
-            <Link to="/verify-certificate" className="hover:text-brand-400 transition-colors py-1 flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-amber-400" />
-              Verify Certificate
+            <Link to="/articles" className="hover:text-brand-400 transition-colors py-1 flex items-center gap-1.5">
+              <FileText className="w-4 h-4 text-purple-400" />
+              Articles
             </Link>
+            {isAuthenticated && (
+              <>
+                <Link to="/student/aptitude" className="hover:text-brand-400 transition-colors py-1 flex items-center gap-1.5">
+                  <Brain className="w-4 h-4 text-emerald-400" />
+                  Aptitude Test
+                </Link>
+                <Link to={getClassRoute()} className="hover:text-brand-400 transition-colors py-1 flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-amber-400" />
+                  Virtual Classes
+                </Link>
+              </>
+            )}
           </nav>
 
           {/* Right Action Buttons / User Menu */}
@@ -162,13 +182,6 @@ const Navbar = () => {
             className="block py-2 text-slate-300 hover:text-brand-400"
           >
             Courses
-          </Link>
-          <Link
-            to="/verify-certificate"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block py-2 text-slate-300 hover:text-brand-400"
-          >
-            Verify Certificate
           </Link>
 
           {isAuthenticated ? (

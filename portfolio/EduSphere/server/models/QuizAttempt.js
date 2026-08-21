@@ -26,9 +26,22 @@ const quizAttemptSchema = new mongoose.Schema(
         selectedOption: Number,
       },
     ],
+    tabSwitchesCount: {
+      type: Number,
+      default: 0,
+    },
+    timeSpentSeconds: {
+      type: Number,
+      default: 0,
+    },
+    autoSubmitted: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
 
 const QuizAttempt = mongoose.model('QuizAttempt', quizAttemptSchema);
 module.exports = QuizAttempt;
+

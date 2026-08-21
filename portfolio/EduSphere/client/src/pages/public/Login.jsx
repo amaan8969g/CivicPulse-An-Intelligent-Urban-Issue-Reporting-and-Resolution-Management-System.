@@ -6,7 +6,7 @@ import { loginUser } from '../../api/authApi';
 import { GraduationCap, Mail, Lock, Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react';
 
 const Login = () => {
-  const { login } = useAuth();
+  const { user, isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState('');
@@ -14,6 +14,20 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
 
   const from = location.state?.from?.pathname;
+
+  React.useEffect(() => {
+    if (isAuthenticated && user) {
+      if (from) {
+        navigate(from, { replace: true });
+      } else if (user.role === 'admin') {
+        navigate('/admin/dashboard', { replace: true });
+      } else if (user.role === 'instructor') {
+        navigate('/instructor/dashboard', { replace: true });
+      } else {
+        navigate('/student/dashboard', { replace: true });
+      }
+    }
+  }, [isAuthenticated, user, from, navigate]);
 
   const {
     register,
@@ -106,6 +120,9 @@ const Login = () => {
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                   Password
                 </label>
+                <Link to="/forgot-password" className="text-xs text-brand-400 hover:underline font-medium">
+                  Forgot password?
+                </Link>
               </div>
               <div className="relative">
                 <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />

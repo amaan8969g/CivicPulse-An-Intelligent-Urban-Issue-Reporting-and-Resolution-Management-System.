@@ -5,6 +5,7 @@ const Enrollment = require('../models/Enrollment');
 const User = require('../models/User');
 const catchAsync = require('../utils/catchAsync');
 const AppError = require('../utils/appError');
+const QRCode = require('qrcode');
 
 // Helper to generate unique certificate code & cryptographic hash
 const generateCertData = (studentId, courseId) => {
@@ -51,35 +52,61 @@ exports.getCourseCertificate = catchAsync(async (req, res, next) => {
     ]);
   }
 
+  const certObj = certificate.toObject ? certificate.toObject() : certificate;
+  const verifyUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/verify-certificate/${certificate.certificateCode}`;
+  let qr = '';
+  try {
+    qr = await QRCode.toDataURL(verifyUrl);
+  } catch (e) {}
+
   res.status(200).json({
     status: 'success',
-    data: { certificate },
+    data: { certificate: { ...certObj, verifyUrl, qr } },
   });
 });
 
-// Verify Certificate Code (Public Verification Endpoint)
-exports.verifyCertificate = catchAsync(async (req, res, next) => {
-  const { code } = req.params;
-
-  const certificate = await Certificate.findOne({ certificateCode: code.toUpperCase() })
+// Get all certificates earned by current student
+exports.getMyCertificates = catchAsync(async (req, res, next) => {
+  const certificates = await Certificate.find({ student: req.user.id })
     .populate('student', 'name email avatar')
-    .populate('course', 'title instructor thumbnail')
+    .populate('course', 'title instructor thumbnail slug')
     .populate({
       path: 'course',
       populate: { path: 'instructor', select: 'name' },
-    });
+    })
+    .sort('-issueDate')
+    .lean();
 
-  if (!certificate) {
-    return res.status(404).json({
-      status: 'fail',
-      message: 'Certificate not found or invalid certificate code.',
-      isValid: false,
-    });
-  }
+  const enrichedCertificates = await Promise.all(
+    certificates.map(async (cert) => {
+      const verifyUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/verify-certificate/${cert.certificateCode}`;
+      let qr = '';
+      try {
+        qr = await QRCode.toDataURL(verifyUrl);
+      } catch (e) {
+        // Fallback gracefully
+      }
+      return { ...cert, verifyUrl, qr };
+    })
+  );
 
   res.status(200).json({
     status: 'success',
-    isValid: true,
-    data: { certificate },
+    results: enrichedCertificates.length,
+    data: { certificates: enrichedCertificates },
   });
 });
+
+// Get QR code for a certificate (protected: only owner's certificate)
+exports.getCertificateQR = catchAsync(async (req, res, next) => {
+  const { courseId } = req.params;
+  const certificate = await Certificate.findOne({ student: req.user.id, course: courseId });
+  if (!certificate) return next(new AppError('Certificate not found', 404));
+
+  const verifyUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/verify-certificate/${certificate.certificateCode}`;
+  const dataUrl = await QRCode.toDataURL(verifyUrl);
+
+  res.status(200).json({ status: 'success', data: { qr: dataUrl, verifyUrl } });
+});
+
+

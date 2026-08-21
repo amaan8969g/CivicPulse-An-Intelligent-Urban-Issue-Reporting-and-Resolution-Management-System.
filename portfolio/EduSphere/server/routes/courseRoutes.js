@@ -9,6 +9,7 @@ const router = express.Router();
 // Public routes
 router.get('/', courseController.getCourses);
 router.get('/instructor-courses', protect, restrictTo('instructor', 'admin'), courseController.getInstructorCourses);
+router.get('/instructor-stats', protect, restrictTo('instructor', 'admin'), courseController.getInstructorStats);
 router.get('/:idOrSlug', courseController.getCourse);
 
 // Protected Instructor/Admin routes

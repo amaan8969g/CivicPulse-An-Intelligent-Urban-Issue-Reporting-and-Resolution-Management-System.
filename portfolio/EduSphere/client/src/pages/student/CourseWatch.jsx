@@ -4,6 +4,7 @@ import { fetchCourseBySlug } from '../../api/courseApi';
 import { toggleCompleteLesson, fetchMyEnrollments } from '../../api/enrollmentApi';
 import { fetchCourseCertificate } from '../../api/certificateApi';
 import AIAssistantDrawer from '../../components/ai/AIAssistantDrawer';
+import ChatWidget from '../../components/chat/ChatWidget';
 import CertificateView from '../../components/certificate/CertificateView';
 import QuizTakeModal from './QuizTakeModal';
 import { 
@@ -39,9 +40,13 @@ const CourseWatch = () => {
           const c = courseRes.data.course;
           setCourse(c);
 
-          // Default first lesson
-          if (c.modules?.[0]?.lessons?.[0]) {
-            setActiveLesson(c.modules[0].lessons[0]);
+          // Default first lesson: prefer modules -> lessons; fallback to course.lessons
+          const firstFromModules = c.modules?.[0]?.lessons?.[0];
+          const firstFromLessons = c.lessons?.[0];
+          if (firstFromModules) {
+            setActiveLesson(firstFromModules);
+          } else if (firstFromLessons) {
+            setActiveLesson(firstFromLessons);
           }
         }
 
@@ -56,6 +61,15 @@ const CourseWatch = () => {
             setProgressPercentage(myEnrollment.progressPercentage || 0);
           }
         }
+
+        // Send analytics event: course.view
+        try {
+          await fetch('/api/v1/analytics/events', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sessionStorage.getItem('edusphere_token') || localStorage.getItem('edusphere_token')) },
+            body: JSON.stringify({ eventType: 'course.view', payload: { courseId } }),
+          });
+        } catch (e) {}
       } catch (err) {
         console.error('Failed to load classroom:', err);
       } finally {
@@ -73,6 +87,15 @@ const CourseWatch = () => {
         setCompletedLessons(res.data.enrollment.completedLessons || []);
         setProgressPercentage(res.data.enrollment.progressPercentage || 0);
       }
+
+      // Analytics: lesson.complete
+      try {
+        await fetch('/api/v1/analytics/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sessionStorage.getItem('edusphere_token') || localStorage.getItem('edusphere_token')) },
+          body: JSON.stringify({ eventType: 'lesson.complete', payload: { courseId, lessonId } }),
+        });
+      } catch (e) {}
     } catch (err) {
       console.error('Failed to update completion status:', err);
     }
@@ -108,7 +131,7 @@ const CourseWatch = () => {
     );
   }
 
-  const isLessonCompleted = activeLesson && completedLessons.includes(activeLesson._id);
+  const isLessonCompleted = activeLesson && completedLessons.some((id) => String(id) === String(activeLesson._id));
 
   return (
     <div className="min-h-[90vh] bg-slate-950 text-slate-100 flex flex-col">
@@ -174,11 +197,40 @@ const CourseWatch = () => {
                 <p className="text-xs text-slate-400 max-w-md mx-auto">{activeLesson.content || 'Download or view lesson notes.'}</p>
               </div>
             ) : (
-              <div className="text-center space-y-4">
-                <PlayCircle className="w-20 h-20 text-brand-500 mx-auto animate-pulse" />
-                <h3 className="text-xl font-bold text-white">{activeLesson?.title || 'Select a Lesson'}</h3>
-                <p className="text-xs text-slate-400 font-mono">Stream URL: {activeLesson?.videoUrl || 'Standard Sample Video Stream'}</p>
-              </div>
+              (() => {
+                // Determine YouTube video id: prefer activeLesson.videoUrl, fallback to course.youtubeVideoId
+                const getYouTubeId = (url) => {
+                  if (!url) return null;
+                  const m = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_\-]{6,})/);
+                  return m ? m[1] : null;
+                };
+
+                const lessonVideoId = getYouTubeId(activeLesson?.videoUrl);
+                const courseVideoId = course?.youtubeVideoId || null;
+                const videoId = lessonVideoId || courseVideoId;
+
+                if (videoId) {
+                  const embedUrl = `https://www.youtube.com/embed/${videoId}`;
+                  return (
+                    <iframe
+                      title={activeLesson?.title || course?.title}
+                      src={embedUrl}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full"
+                    />
+                  );
+                }
+
+                // Fallback: show thumbnail or placeholder
+                return (
+                  <div className="text-center space-y-4">
+                    <PlayCircle className="w-20 h-20 text-brand-500 mx-auto animate-pulse" />
+                    <h3 className="text-xl font-bold text-white">{activeLesson?.title || 'Select a Lesson'}</h3>
+                    <p className="text-xs text-slate-400 font-mono">Stream URL: {activeLesson?.videoUrl || 'Standard Sample Video Stream'}</p>
+                  </div>
+                );
+              })()
             )}
           </div>
 
@@ -224,7 +276,9 @@ const CourseWatch = () => {
           </h3>
 
           <div className="space-y-4 overflow-y-auto max-h-[75vh]">
-            {course.modules?.map((mod, mIdx) => (
+            {(() => {
+            const modules = course.modules && course.modules.length ? course.modules : [{ _id: 'fallback', title: 'Lessons', lessons: course.lessons || [] }];
+            return modules.map((mod, mIdx) => (
               <div key={mod._id} className="space-y-2">
                 <div className="text-xs font-bold text-purple-400 uppercase tracking-wider">
                   Module {mIdx + 1}: {mod.title}
@@ -232,7 +286,7 @@ const CourseWatch = () => {
 
                 <div className="space-y-1.5">
                   {mod.lessons?.map((les) => {
-                    const isDone = completedLessons.includes(les._id);
+                    const isDone = completedLessons.some((id) => String(id) === String(les._id));
                     const isActive = activeLesson?._id === les._id;
 
                     return (
@@ -259,10 +313,16 @@ const CourseWatch = () => {
                   })}
                 </div>
               </div>
-            ))}
+            ));
+          })()}
           </div>
         </div>
 
+      </div>
+
+      {/* Chat Widget */}
+      <div className="p-6">
+        <ChatWidget room={`course-${courseId}`} />
       </div>
 
       {/* AI Assistant Drawer */}

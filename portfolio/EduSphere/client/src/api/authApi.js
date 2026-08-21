@@ -24,3 +24,13 @@ export const updatePassword = async (passwordData) => {
   const response = await axiosInstance.put('/auth/update-password', passwordData);
   return response.data;
 };
+
+export const forgotPassword = async (email) => {
+  const response = await axiosInstance.post('/auth/forgot-password', { email });
+  return response.data;
+};
+
+export const resetPassword = async (token, password) => {
+  const response = await axiosInstance.patch(`/auth/reset-password/${token}`, { password });
+  return response.data;
+};
